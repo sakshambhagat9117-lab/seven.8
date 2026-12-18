@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>seven.8 — El Niño Thermal Map &amp; Weather Telemetry</title>
+
+  <!-- Fonts: Dot-matrix display + clean geometric sans + tabular mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            obsidian: '#000000',
+            surface: '#0e0e0f',
+            signal: '#d71921',
+            alabaster: '#ededed',
+          },
+          fontFamily: {
+            sans: ['Space Grotesk', 'system-ui', 'sans-serif'],
+            dot: ['DotGothic16', 'JetBrains Mono', 'monospace'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- MapLibre GL JS (3D Interactive WebGL Map) -->
+  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+
+  <!-- Custom Nothing OS Styles -->
+  <link rel="stylesheet" href="styles.css" />
+</head>
+
+<body class="bg-black text-[#f2f2f2] antialiased selection:bg-[#d71921] selection:text-white">
+
+  <!-- Minimal Sticky Header -->
+  <header class="sticky top-0 z-40 border-b border-[#1c1c20] bg-black/80 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- Wordmark -->
+      <a href="#top" class="flex items-center gap-2.5 shrink-0 group">
+        <span class="w-2 h-2 rounded-full bg-[#d71921]"></span>
+        <span class="font-dot text-base sm:text-lg tracking-widest text-[#f2f2f2]">seven.8</span>
+      </a>
+
+      <!-- Center Location Selector Trigger -->
+      <button id="btn-open-location" type="button"
+        class="flex items-center gap-2.5 px-3.5 sm:px-4 py-1.5 rounded-full bg-[#0e0e0f] hover:bg-[#161619] border border-[#26262b] hover:border-[#3f3f46] transition-all max-w-[230px] sm:max-w-none"
+        aria-label="Open location selector">
+        <svg class="w-3.5 h-3.5 text-neutral-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="7" />
+          <path d="M20 20l-3.5-3.5" stroke-linecap="round" />
+        </svg>
+        <span id="nav-location-name" class="font-mono-tech text-[11px] tracking-wider text-neutral-200 truncate">NEW DELHI</span>
+        <span class="w-px h-3 bg-[#2c2c32]"></span>
+        <span id="nav-location-temp" class="font-mono-tech text-[11px] font-medium text-[#f2f2f2] tabular-nums">28°</span>
+        <kbd class="hidden md:inline-block ml-1 px-1.5 py-0.5 text-[9px] font-mono-tech text-neutral-500 bg-[#17171a] border border-[#2a2a30] rounded">/</kbd>
+      </button>
+
+      <!-- Right API Key Trigger -->
+      <button id="btn-open-api" type="button"
+        class="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#0e0e0f] hover:bg-[#161619] border border-[#26262b] hover:border-[#3f3f46] transition-all shrink-0">
+        <span id="api-status-dot" class="w-1.5 h-1.5 rounded-full bg-[#d71921]"></span>
+        <span id="api-status-label" class="font-mono-tech text-[11px] tracking-wider text-neutral-200">API KEY</span>
+      </button>
+    </div>
+  </header>
+
+  <main id="top" class="relative">
+    <!-- Hero + 3D Interactive India Heatmap Stage -->
+    <section class="max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-10 sm:pt-10 sm:pb-12">
+      <!-- Quiet Editorial Header Row -->
+      <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-7" data-motion-enter>
+        <div class="max-w-2xl">
+          <div class="flex items-center gap-2 text-[11px] font-mono-tech tracking-widest text-neutral-500 uppercase mb-3">
+            <span>Pacific–Indian Ocean Monitor</span>
+            <span class="text-neutral-700">·</span>
+            <span>OpenWeatherMap</span>
+          </div>
+          <h1 class="text-4xl sm:text-5xl lg:text-6xl font-medium tracking-tight text-[#f2f2f2] leading-[1.03]">
+            El Niño over India.
+          </h1>
+          <p class="text-sm sm:text-base text-neutral-400 mt-3 max-w-xl leading-relaxed">
+            Explore India’s thermal anomaly, monsoon rainfall, wind, and pressure in interactive 3D. Connect your OpenWeatherMap API key for live radar tiles and station telemetry.
+          </p>
+        </div>
+
+        <!-- Primary & Secondary Actions -->
+        <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+          <a href="#telemetry-section"
+            class="px-5 py-2.5 rounded-full bg-[#ededed] hover:bg-white text-[#09090b] text-xs font-mono-tech font-medium tracking-wider uppercase transition-colors">
+            View Telemetry
+          </a>
+          <button id="map-mode-badge" type="button"
+            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#0e0e0f] hover:bg-[#17171a] border border-[#26262b] text-[11px] font-mono-tech tracking-wider text-neutral-300 uppercase transition-colors">
+            <span class="w-1.5 h-1.5 rounded-full bg-[#d71921]"></span>
+            <span>SAMPLE BASELINE</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- The One Bright Element: 3D Interactive India Heatmap Canvas -->
+      <div class="relative w-full h-[470px] sm:h-[540px] lg:h-[600px] rounded-[26px] overflow-hidden border border-[#232327] bg-[#050506]" data-motion-enter>
+        <div id="india-map" aria-label="Interactive 3D India weather heatmap"></div>
+
+        <!-- Floating Hover Tooltip -->
+        <div id="map-tooltip"
+          class="pointer-events-none absolute top-0 left-0 z-20 px-3 py-2 rounded-xl bg-black/90 border border-[#2d2d34] backdrop-blur-md opacity-0 transition-opacity duration-150">
+        </div>
+
+        <!-- Top-Left Heatmap Layer Switcher -->
+        <div class="absolute top-4 left-4 right-16 z-10 flex flex-wrap items-center gap-1.5">
+          <button type="button" class="map-pill layer-switch-pill is-active" data-layer="temp_new">TEMP</button>
+          <button type="button" class="map-pill layer-switch-pill" data-layer="precipitation_new">RAIN</button>
+          <button type="button" class="map-pill layer-switch-pill" data-layer="wind_new">WIND</button>
+          <button type="button" class="map-pill layer-switch-pill" data-layer="pressure_new">PRESS</button>
+          <button type="button" class="map-pill layer-switch-pill" data-layer="clouds_new">CLOUD</button>
+        </div>
+
+        <!-- Top-Right 3D Controls Stack -->
+        <div class="absolute top-4 right-4 z-10 flex flex-col gap-2">
+          <button id="btn-map-3d" type="button" class="map-ctrl-btn is-active" title="Toggle 3D extrusion" aria-label="Toggle 3D extrusion">3D</button>
+          <button id="btn-map-orbit" type="button" class="map-ctrl-btn" title="Auto-rotate 3D view" aria-label="Auto-rotate 3D view">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M21 12a9 9 0 1 1-3.1-6.8" stroke-linecap="round" />
+              <path d="M21 4v5h-5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+          <button id="btn-map-zoom-in" type="button" class="map-ctrl-btn" title="Zoom in" aria-label="Zoom in">+</button>
+          <button id="btn-map-zoom-out" type="button" class="map-ctrl-btn" title="Zoom out" aria-label="Zoom out">−</button>
+          <button id="btn-map-reset" type="button" class="map-ctrl-btn" title="Reset camera" aria-label="Reset camera">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M12 2v4M12 18v4M2 12h4M18 12h4" stroke-linecap="round" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- Bottom-Left Minimal Thermal Legend -->
+        <div class="absolute bottom-4 left-4 z-10 rounded-2xl bg-black/80 border border-[#232327] backdrop-blur-md px-3.5 py-2.5 min-w-[205px]">
+          <div class="flex items-center justify-between gap-4 mb-1.5">
+            <span id="legend-title" class="text-[9.5px] font-mono-tech tracking-wider text-neutral-400">THERMAL ANOMALY (°C)</span>
+            <span class="text-[9px] font-mono-tech text-neutral-600">SCROLL TO ZOOM</span>
+          </div>
+          <div id="legend-gradient" class="h-1.5 w-full rounded-full"></div>
+          <div id="legend-labels" class="flex items-center justify-between text-[9px] font-mono-tech text-neutral-500 mt-1 tabular-nums"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Nothing OS Weather Telemetry Section -->
+    <section id="telemetry-section" class="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12 border-t border-[#18181b]">
+      <div class="flex items-end justify-between gap-4 mb-6" data-motion-enter>
+        <div>
+          <div class="text-[11px] font-mono-tech tracking-widest text-neutral-500 uppercase">Station Telemetry</div>
+          <h2 class="text-2xl sm:text-3xl font-medium tracking-tight text-[#f2f2f2] mt-1">Local atmosphere at a glance.</h2>
+        </div>
+        <div class="hidden sm:block text-right text-[11px] font-mono-tech text-neutral-500">
+          Click any state on the 3D map or press <span class="text-neutral-300">/</span>
+        </div>
+      </div>
+
+      <!-- Primary Bento Grid: Left Hero Card + Right 8 Instrument Tiles -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <!-- Hero Weather Readout (Screenshot 1) -->
+        <div id="telemetry-hero" class="lg:col-span-5 nt-card rounded-[26px] p-5 sm:p-6 min-h-[420px]">
+          <!-- Populated dynamically by js/app.js -->
+        </div>
+
+        <!-- 8 Bespoke Geometric Instrument Tiles (Screenshots 2 & 3) -->
+        <div id="telemetry-instruments" class="lg:col-span-7 grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+          <!-- Populated dynamically by js/app.js -->
+        </div>
+      </div>
+
+      <!-- 12-Hour & 5-Day Forecast Strips (Screenshot 1 bottom cards) -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
+        <div class="nt-card rounded-[24px] p-5">
+          <div class="flex items-center justify-between mb-3">
+            <span class="font-dot text-xs tracking-widest text-neutral-400 uppercase">12 Hours Forecast</span>
+            <span class="text-[10px] font-mono-tech text-neutral-600">TEMP / RAIN %</span>
+          </div>
+          <div id="forecast-hourly" class="flex items-center justify-between gap-2 overflow-x-auto pb-1"></div>
+        </div>
+
+        <div class="nt-card rounded-[24px] p-5">
+          <div class="flex items-center justify-between mb-3">
+            <span class="font-dot text-xs tracking-widest text-neutral-400 uppercase">5 Days Forecast</span>
+            <span class="text-[10px] font-mono-tech text-neutral-600">HIGH / LOW</span>
+          </div>
+          <div id="forecast-daily" class="flex items-center justify-between gap-2 overflow-x-auto pb-1"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quiet El Niño Context Band -->
+    <section class="max-w-7xl mx-auto px-4 sm:px-6 py-12 border-t border-[#18181b]">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <div>
+          <div class="font-mono-tech text-[11px] text-[#d71921] mb-2">01 / PACIFIC SIGNAL</div>
+          <h3 class="text-base font-medium text-[#f2f2f2] mb-2">Walker Circulation Shift</h3>
+          <p class="text-sm text-neutral-400 leading-relaxed">
+            Warm sea-surface anomalies in the central and eastern equatorial Pacific weaken trade winds, displacing rising convection eastward away from the Indian Ocean.
+          </p>
+        </div>
+
+        <div>
+          <div class="font-mono-tech text-[11px] text-[#d71921] mb-2">02 / MONSOON IMPACT</div>
+          <h3 class="text-base font-medium text-[#f2f2f2] mb-2">Regional Sensitivity</h3>
+          <p class="text-sm text-neutral-400 leading-relaxed">
+            Northwest, Central, and interior Deccan India historically show stronger positive temperature anomalies and rainfall deficits during moderate-to-strong El Niño phases.
+          </p>
+        </div>
+
+        <div>
+          <div class="font-mono-tech text-[11px] text-[#d71921] mb-2">03 / DATA PRIVACY</div>
+          <h3 class="text-base font-medium text-[#f2f2f2] mb-2">Your API Key Stays Local</h3>
+          <p class="text-sm text-neutral-400 leading-relaxed">
+            Your OpenWeatherMap key is stored solely in your browser’s <code class="font-mono-tech text-neutral-300">localStorage</code> and talks directly to <code class="font-mono-tech text-neutral-300">api.openweathermap.org</code>.
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Minimal Footer -->
+  <footer class="border-t border-[#18181b] py-7">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] font-mono-tech text-neutral-500">
+      <div class="flex items-center gap-2">
+        <span class="w-1.5 h-1.5 rounded-full bg-[#d71921]"></span>
+        <span>seven.8 · Built with Tailwind CSS, MapLibre 3D &amp; OpenWeatherMap</span>
+      </div>
+      <div class="flex items-center gap-4">
+        <a href="https://openweathermap.org/api" target="_blank" rel="noopener noreferrer" class="hover:text-neutral-200 transition-colors">OpenWeatherMap API</a>
+        <span class="text-neutral-800">·</span>
+        <span class="text-neutral-600">Design craft inspired by Nothing OS &amp; unslop</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Location Selector Modal -->
+  <div id="location-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="loc-modal-title">
+    <div class="modal-panel max-w-lg p-5 sm:p-6">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h2 id="loc-modal-title" class="font-dot text-sm tracking-widest text-[#f2f2f2] uppercase">Select Location</h2>
+          <p class="text-[11px] font-mono-tech text-neutral-500 mt-0.5">Search Indian cities or use live GPS coordinates</p>
+        </div>
+        <button id="btn-close-location" type="button" class="w-8 h-8 rounded-full border border-[#2a2a30] text-neutral-400 hover:text-white flex items-center justify-center transition-colors" aria-label="Close">×</button>
+      </div>
+
+      <div class="relative mb-3">
+        <svg class="w-4 h-4 text-neutral-500 absolute left-3.5 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="7" />
+          <path d="M20 20l-3.5-3.5" stroke-linecap="round" />
+        </svg>
+        <input id="loc-search-input" type="text" placeholder="Search city or state..."
+          class="w-full pl-10 pr-24 py-2.5 rounded-xl bg-[#141417] border border-[#27272d] focus:border-[#4a4a52] focus:outline-none text-sm text-[#f2f2f2] placeholder:text-neutral-600" />
+        <button id="btn-use-gps" type="button"
+          class="absolute right-2 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-[#1d1d22] hover:bg-[#27272e] text-[10px] font-mono-tech text-neutral-200 transition-colors">
+          USE GPS
+        </button>
+      </div>
+
+      <!-- Region Filters -->
+      <div class="flex flex-wrap gap-1.5 mb-4">
+        <button type="button" class="map-pill region-filter-pill is-active" data-region="ALL">ALL</button>
+        <button type="button" class="map-pill region-filter-pill" data-region="North">NORTH</button>
+        <button type="button" class="map-pill region-filter-pill" data-region="West">WEST</button>
+        <button type="button" class="map-pill region-filter-pill" data-region="Central">CENTRAL</button>
+        <button type="button" class="map-pill region-filter-pill" data-region="East">EAST</button>
+        <button type="button" class="map-pill region-filter-pill" data-region="South">SOUTH</button>
+        <button type="button" class="map-pill region-filter-pill" data-region="Northeast">NE</button>
+      </div>
+
+      <div id="loc-results-list" class="max-h-[300px] overflow-y-auto space-y-1 pr-1"></div>
+    </div>
+  </div>
+
+  <!-- OpenWeatherMap API Key Modal -->
+  <div id="api-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="api-modal-title">
+    <div class="modal-panel max-w-md p-5 sm:p-6">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h2 id="api-modal-title" class="font-dot text-sm tracking-widest text-[#f2f2f2] uppercase">OpenWeatherMap Key</h2>
+          <p class="text-[11px] font-mono-tech text-neutral-500 mt-0.5">Enables live heatmap tiles, forecast &amp; AQI</p>
+        </div>
+        <button id="btn-close-api" type="button" class="w-8 h-8 rounded-full border border-[#2a2a30] text-neutral-400 hover:text-white flex items-center justify-center transition-colors" aria-label="Close">×</button>
+      </div>
+
+      <form id="api-key-form" class="space-y-4">
+        <div>
+          <label for="owm-api-input" class="block text-[11px] font-mono-tech text-neutral-400 uppercase mb-1.5">API Key</label>
+          <div class="relative">
+            <input id="owm-api-input" type="password" autocomplete="off" spellcheck="false"
+              placeholder="Paste OpenWeatherMap key..."
+              class="w-full pl-3.5 pr-16 py-2.5 rounded-xl bg-[#141417] border border-[#27272d] focus:border-[#4a4a52] focus:outline-none font-mono-tech text-xs text-[#f2f2f2] placeholder:text-neutral-600" />
+            <button id="btn-toggle-key-vis" type="button"
+              class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-mono-tech text-neutral-400 hover:text-white">
+              SHOW
+            </button>
+          </div>
+        </div>
+
+        <p id="api-feedback" class="text-xs font-mono-tech min-h-[16px]"></p>
+
+        <div class="flex items-center gap-2">
+          <button id="btn-save-key" type="submit"
+            class="flex-1 py-2.5 rounded-full bg-[#ededed] hover:bg-white text-[#0a0a0b] text-xs font-mono-tech font-medium tracking-wider uppercase transition-colors">
+            CONNECT LIVE DATA
+          </button>
+          <button id="btn-clear-key" type="button"
+            class="hidden px-4 py-2.5 rounded-full border border-[#2f2f35] hover:border-[#d71921] text-neutral-300 hover:text-[#ff6b72] text-xs font-mono-tech uppercase transition-colors">
+            CLEAR
+          </button>
+        </div>
+
+        <div class="pt-3 border-t border-[#1e1e23] text-[11px] text-neutral-400 leading-relaxed">
+          Need a free key? Create one at
+          <a href="https://openweathermap.org/api" target="_blank" rel="noopener noreferrer" class="text-[#f2f2f2] underline decoration-neutral-600 hover:decoration-white">openweathermap.org/api</a>.
+          Keys stay strictly inside your browser’s local storage.
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Minimal Toast Notification -->
+  <div id="toast-bar"
+    class="fixed bottom-5 right-5 z-50 flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#141416] border border-[#2c2c34] text-xs font-mono-tech text-neutral-200 shadow-xl opacity-0 translate-y-2 pointer-events-none transition-all duration-200">
+  </div>
+
+  <!-- Data & Application Modules -->
+  <script src="data/india-states.js"></script>
+  <script src="data/india-cities.js"></script>
+  <script src="js/icons.js"></script>
+  <script src="js/weather-api.js"></script>
+  <script src="js/map3d.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
